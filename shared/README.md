@@ -1,0 +1,1 @@
+Shared contracts and types can be placed here as the application grows. The current MVP keeps API validation in the server and UI types in the client.

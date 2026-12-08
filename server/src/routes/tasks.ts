@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { pool } from '../db';
+import { requireAuth } from '../middleware/auth';
+const router=Router();router.use(requireAuth);
+router.get('/',async(req,res,next)=>{try{const r=await pool.query('SELECT id,title,subject,due_date,completed,created_at FROM tasks WHERE user_id=$1 ORDER BY completed,created_at DESC',[req.session.userId]);res.json({tasks:r.rows});}catch(e){next(e);}});
+router.post('/',async(req,res,next)=>{try{const v=z.object({title:z.string().trim().min(1).max(180),subject:z.string().max(80).optional()}).parse(req.body);const r=await pool.query('INSERT INTO tasks(user_id,title,subject) VALUES($1,$2,$3) RETURNING *',[req.session.userId,v.title,v.subject||null]);res.status(201).json({task:r.rows[0]});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({message:e.issues[0].message});next(e);}});
+router.patch('/:id',async(req,res,next)=>{try{const id=Number(req.params.id);const v=z.object({completed:z.boolean()}).parse(req.body);const r=await pool.query('UPDATE tasks SET completed=$1,updated_at=NOW() WHERE id=$2 AND user_id=$3 RETURNING *',[v.completed,id,req.session.userId]);if(!r.rowCount)return res.status(404).json({message:'Task not found'});res.json({task:r.rows[0]});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({message:e.issues[0].message});next(e);}});
+router.delete('/:id',async(req,res,next)=>{try{const r=await pool.query('DELETE FROM tasks WHERE id=$1 AND user_id=$2',[Number(req.params.id),req.session.userId]);if(!r.rowCount)return res.status(404).json({message:'Task not found'});res.json({success:true});}catch(e){next(e);}});
+export default router;
